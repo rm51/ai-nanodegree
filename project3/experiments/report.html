@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Knight's Isolation: a territory heuristic</title>
+<style>@page{size:Letter;margin:20mm}body{font:10.5pt/1.45 Georgia,serif;color:#111}h1{font-size:18pt;margin:0 0 8px}h2{font-size:13pt;margin:18px 0 6px;break-after:avoid}
+table{border-collapse:collapse;width:100%;margin:8px 0 12px;font-size:9.5pt;break-inside:avoid}caption{text-align:left;font-weight:bold;padding-bottom:4px}th,td{border-bottom:1px solid #bbb;padding:4px 8px;text-align:right}th:first-child,td:first-child{text-align:left}th{border-bottom:2px solid #333}p{margin:6px 0}</style>
+<h1>Knight's Isolation: a territory heuristic</h1>
+<p>I chose Option 1, a custom heuristic. With the same search and the same 150 ms per move, the custom heuristic beat the lecture heuristic (#my_moves &minus; #opponent_moves) in <b>78 of 100 fair games</b>.</p>
+<h2>The agent</h2>
+<p>The agent uses iterative-deepening alpha-beta search with a transposition table. Moves are ordered by the best move found at the previous depth, then by how many onward moves each cell offers. The search works directly on the library's bitboard integers. The baseline and custom agents share all of this code and differ only in the <code>score()</code> method.</p>
+<h2>Experiment</h2>
+<p>Matches were played with <code>run_match.py</code>'s own <code>play_matches</code> function, with fair matches on: 25 rounds, giving 100 games per matchup, at 150 ms per move. A small wrapper script let me choose both agents. In these experiments both of my agents placed their first token at random, so that games differed from each other; fair matches then replay each opening with the seats swapped.</p>
+<table><caption>Table 1. Match results (100 fair games each)</caption><tr><th>Agent</th><th>Opponent</th><th>Wins</th><th>95% interval</th></tr>
+<tr><td>Baseline heuristic</td><td>Sample Minimax (depth 3)</td><td>98%</td><td>93&ndash;99%</td></tr>
+<tr><td>Territory heuristic</td><td>Sample Minimax (depth 3)</td><td>100%</td><td>96&ndash;100%</td></tr>
+<tr><td>Territory heuristic</td><td>Baseline heuristic</td><td><b>78%</b></td><td>69&ndash;85%</td></tr></table>
+<p>Both agents nearly always beat the sample Minimax player, so that opponent cannot separate the two heuristics. The head-to-head result is the meaningful comparison, and its interval is well above 50%. Every game finished normally, with no timeouts or invalid moves. The submitted agent, which opens in the center instead of at random, also won 40 of 40 fair games against each of the Minimax, Greedy and Random sample agents using the unmodified <code>run_match.py</code>.</p>
+<h2>What features does the heuristic incorporate, and why do they matter?</h2>
+<p>The heuristic estimates <b>territory</b>, an idea borrowed from Go. Both knights spread outward through the open cells one knight's move at a time, with the player to move going first. Each cell belongs to whichever knight reaches it first. The score is my cells minus the opponent's cells, looking up to six knight moves ahead.</p>
+<p>It captures three things that counting immediate moves misses:</p>
+<ul><li><b>Future room.</b> A player loses by running out of moves, so the space reachable later matters more than the moves available now. A knight can have several moves that all lead into a dead end.</li>
+<li><b>Blocked cells and edges.</b> The spread only passes through open cells, so walled-off regions are not counted.</li>
+<li><b>Who gets there first.</b> A cell both knights can reach is credited to the one who arrives sooner, including the advantage of being on the move.</li></ul>
+<p>I chose the distance with separate tuning games against the baseline (160 per setting, 75 ms per move).</p>
+<table><caption>Table 2. Tuning: win rate against the baseline by look-ahead distance</caption><tr><th>Knight moves ahead</th><th>1</th><th>2</th><th>3</th><th>4</th><th>6</th><th>12</th></tr><tr><td>Win rate</td><td>42.5%</td><td>73.8%</td><td>81.2%</td><td>80.0%</td><td>86.9%</td><td>73.1%</td></tr></table>
+<p>Looking one move ahead is close to counting moves, and gives no advantage. The differences between 3, 4 and 6 are too small to be conclusive with this many games; I used 6, the highest. Because it was picked as the best of several, its tuning score is probably optimistic, which is why Table 1 uses new games.</p>
+<h2>What search depth does it reach? Does speed matter more or less than accuracy?</h2>
+<p>I gave both agents the same 400 randomly generated positions, 100 per stage of the game, with 150 ms each.</p>
+<table><caption>Table 3. Average completed depth and nodes searched per move (positions not solved outright)</caption><tr><th>Moves already played</th><th>Baseline depth</th><th>Territory depth</th><th>Baseline nodes</th><th>Territory nodes</th></tr>
+<tr><td>2&ndash;9</td><td>10.7</td><td>7.9</td><td>116,861</td><td>26,033</td></tr><tr><td>10&ndash;19</td><td>11.2</td><td>8.7</td><td>115,699</td><td>26,303</td></tr><tr><td>20&ndash;29</td><td>12.0</td><td>9.4</td><td>116,439</td><td>27,215</td></tr><tr><td>30&ndash;45</td><td>14.1</td><td>11.5</td><td>117,413</td><td>31,349</td></tr></table>
+<p>The territory heuristic is slower to compute. It searches roughly a quarter as many nodes and about 2.5 to 3 plies less deep. To measure accuracy alone, I also played the two heuristics against each other at equal fixed depth, removing the baseline's speed advantage.</p>
+<table><caption>Table 4. Territory against baseline at the same fixed depth</caption><tr><th>Depth</th><th>1</th><th>3</th><th>5</th></tr><tr><td>Territory wins</td><td>174/200 (87.0%)</td><td>167/200 (83.5%)</td><td>87/100 (87.0%)</td></tr></table>
+<p><b>Accuracy matters more than speed here.</b> At equal depth the territory heuristic wins about 84&ndash;87% of games. At equal time it still wins 78%, despite searching fewer nodes. The lower figure is consistent with a small cost for the lost depth, though the samples are too small to confirm that. Speed is not irrelevant: looking 12 moves ahead scored lower than 6 in tuning, possibly because the extra computation costs depth, or because distant cells are a less reliable guide.</p>
+<h2>Limitations</h2>
+<p>Territory counts cells, but a knight cannot always visit every cell in its region, so the score can overestimate how many moves remain. Results were measured on one computer; a slower one would search less deeply with both heuristics.</p></html>
